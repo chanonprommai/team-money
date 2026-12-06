@@ -379,7 +379,7 @@ input,select{border-color:#d4dfe5;border-radius:10px}
 <script>
 
 let sb, user, projects=[], currentProject=null, mode="login";
-let teamMembers=[],monthCursor=new Date(new Date().getFullYear(),new Date().getMonth(),1),selectedDate=toISODate(new Date()),jobs=[],editingId=null,scheduleReady=false,currentPage='home';
+let teamMembers=[],monthCursor=new Date(new Date().getFullYear(),new Date().getMonth(),1),selectedDate=toISODate(new Date()),jobs=[],editingId=null,scheduleReady=false,currentPage='home',loadedProjectsUserId=null,loadingProjectsUserId=null;
 const $=id=>document.getElementById(id);
 
 
@@ -543,8 +543,38 @@ function init(){
   document.getElementById('dashboardTab').onclick=()=>showPage('dashboard');
   document.getElementById('scheduleTab').onclick=()=>showPage('schedule');
   document.getElementById('projectSelect').onchange=()=>selectProject(document.getElementById('projectSelect').value);
-  sb.auth.onAuthStateChange((_e,s)=>{user=s?.user||null; renderAuth(); if(user) loadProjects();});
-  sb.auth.getSession().then(({data})=>{user=data.session?.user||null;renderAuth();if(user)loadProjects()});
+  const syncSignedInUser=async(nextUser)=>{
+    user=nextUser||null;
+    renderAuth();
+    if(!user){loadedProjectsUserId=null;loadingProjectsUserId=null;return;}
+    if(loadedProjectsUserId===user.id||loadingProjectsUserId===user.id)return;
+    loadingProjectsUserId=user.id;
+    try{
+      await loadProjects();
+      loadedProjectsUserId=user.id;
+    }finally{
+      if(loadingProjectsUserId===user.id)loadingProjectsUserId=null;
+    }
+  };
+  sb.auth.onAuthStateChange((event,s)=>{
+    if(event==='SIGNED_OUT'){syncSignedInUser(null);return;}
+    if(event==='INITIAL_SESSION'||event==='SIGNED_IN'||event==='USER_UPDATED')syncSignedInUser(s?.user||null);
+  });
+  sb.auth.getSession().then(({data})=>syncSignedInUser(data.session?.user||null));
+
+  // Keep the current screen when the user switches browser tabs or returns to this page.
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='hidden'&&user?.id){
+      localStorage.setItem('etworks_page_'+user.id,currentPage);
+      if(currentProject?.id)localStorage.setItem('etworks_project_'+user.id,currentProject.id);
+    }
+  });
+  window.addEventListener('pageshow',()=>{
+    if(!user?.id)return;
+    const savedPage=localStorage.getItem('etworks_page_'+user.id);
+    const allowedPages=['home','records','dashboard','schedule'];
+    if(allowedPages.includes(savedPage)&&savedPage!==currentPage)showPage(savedPage);
+  });
 }
 function setMode(m){mode=m;document.getElementById('authTitle').textContent=m==='login'?'เข้าสู่ระบบ':'สมัครสมาชิก';document.getElementById('authBtn').textContent=m==='login'?'เข้าสู่ระบบ':'สมัครสมาชิก';msg('authMsg','')}
 async function auth(){
