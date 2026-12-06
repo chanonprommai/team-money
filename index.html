@@ -803,6 +803,12 @@ async function editTransaction(id){
   const {data:tx,error:loadError}=await sb.from('transactions').select('*').eq('id',id).eq('project_id',currentProject.id).single();
   if(loadError||!tx)return alert('ไม่สามารถเปิดรายการเพื่อแก้ไขได้: '+(loadError?.message||'ไม่พบรายการ'));
 
+  const currentDate=new Date(tx.created_at);
+  const dateDefault=currentDate.getFullYear()+'-'+String(currentDate.getMonth()+1).padStart(2,'0')+'-'+String(currentDate.getDate()).padStart(2,'0');
+  const dateInput=prompt('วันที่ (YYYY-MM-DD)',dateDefault);
+  if(dateInput===null)return;
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateInput)||Number.isNaN(new Date(dateInput+'T12:00:00').getTime()))return alert('กรุณากรอกวันที่รูปแบบ YYYY-MM-DD');
+
   const typeInput=prompt('ประเภท (income = เงินเข้า, expense = ค่าใช้จ่าย)',tx.type||'expense');
   if(typeInput===null)return;
   const type=typeInput.trim().toLowerCase();
@@ -821,6 +827,7 @@ async function editTransaction(id){
   if(noteInput===null)return;
 
   const {error}=await sb.from('transactions').update({
+    created_at:new Date(dateInput+'T12:00:00').toISOString(),
     type,
     description:descriptionInput.trim(),
     amount,
