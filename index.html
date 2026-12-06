@@ -567,8 +567,13 @@ async function loadProjects(){
   const sel=document.getElementById('projectSelect');sel.innerHTML='';
   if(!projects.length){document.getElementById('projectName').textContent='ยังไม่มี Project';return;}
   projects.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.appendChild(o)});
-  selectProject(projects[0].id);
-  showPage('home');
+  const savedProjectId=localStorage.getItem('etworks_project_'+user.id);
+  const selectedProject=projects.find(p=>p.id===savedProjectId)||projects[0];
+  sel.value=selectedProject.id;
+  await selectProject(selectedProject.id);
+  const savedPage=localStorage.getItem('etworks_page_'+user.id);
+  const allowedPages=['home','records','dashboard','schedule'];
+  showPage(allowedPages.includes(savedPage)?savedPage:'home');
 }
 async function createSampleProject(){
   const {data,error}=await sb.from('projects').insert({name:'ตัวอย่างงานติดตั้ง Solar',budget:100000,created_by:user.id}).select().single();
@@ -639,6 +644,7 @@ async function deleteProject(){
 
 function showPage(page){
   currentPage=page;
+  if(user?.id)localStorage.setItem('etworks_page_'+user.id,page);
   const home=page==='home',dashboard=page==='dashboard',records=page==='records',schedule=page==='schedule';
   document.getElementById('homeArea').classList.toggle('hidden',!home);
   document.getElementById('projectArea').classList.toggle('hidden',!records);
@@ -655,6 +661,9 @@ function showPage(page){
 
 async function selectProject(id){
   currentProject=projects.find(p=>p.id===id); if(!currentProject)return;
+  if(user?.id)localStorage.setItem('etworks_project_'+user.id,id);
+  const projectSelect=document.getElementById('projectSelect');
+  if(projectSelect && projectSelect.value!==id)projectSelect.value=id;
   document.getElementById('projectName').textContent=currentProject.name;
   await refresh();
   renderHome();
@@ -672,7 +681,7 @@ async function refresh(){
   const pct=currentProject.budget>0?Math.min(100,expense/currentProject.budget*100):0;
   document.getElementById('progress').style.width=pct+'%';
   document.getElementById('progressText').textContent=pct.toFixed(1)+'% ของงบถูกใช้ไป';
-  document.getElementById('txTable').innerHTML=(data||[]).map(t=>`<tr><td>${new Date(t.created_at).toLocaleDateString('th-TH')}</td><td>${t.type==='income'?'เงินเข้า':'ค่าใช้จ่าย'}</td><td>${escapeHtml(t.description||'-')}</td><td>${escapeHtml(t.category||'-')}</td><td class="${t.type==='income'?'money-positive':'money-negative'}" style="font-weight:700">${t.type==='income'?'+':'-'}${money(t.amount)}</td><td>${escapeHtml(t.recorded_by||'-')}</td><td>${escapeHtml(t.note||'-')}</td><td style="white-space:nowrap"><button class="danger" type="button" onclick="deleteTransaction('${t.id}')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg> ลบ</button></td></tr>`).join('');
+  document.getElementById('txTable').innerHTML=(data||[]).map(t=>`<tr><td>${new Date(t.created_at).toLocaleDateString('th-TH')}</td><td>${t.type==='income'?'เงินเข้า':'ค่าใช้จ่าย'}</td><td>${escapeHtml(t.description||'-')}</td><td>${escapeHtml(t.category||'-')}</td><td class="${t.type==='income'?'money-positive':'money-negative'}" style="font-weight:700">${t.type==='income'?'+':'-'}${money(t.amount)}</td><td>${escapeHtml(t.recorded_by||'-')}</td><td>${escapeHtml(t.note||'-')}</td><td style="white-space:nowrap"><button class="secondary" type="button" onclick="editTransaction('${t.id}')">✏️ แก้ไข</button> <button class="danger" type="button" onclick="deleteTransaction('${t.id}')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg> ลบ</button></td></tr>`).join('');
   await renderDashboard();
 }
 
@@ -787,6 +796,40 @@ async function renderDashboard(){
   }).join('');
 
   document.getElementById('chartCaption').textContent='สรุป '+rows.length+' โครงการ • รายรับรวม '+money(allIncome)+' • ค่าใช้จ่ายรวม '+money(allExpense)+' • กำไรสุทธิรวม '+money(allProfit);
+}
+
+async function editTransaction(id){
+  if(!currentProject||!id)return;
+  const {data:tx,error:loadError}=await sb.from('transactions').select('*').eq('id',id).eq('project_id',currentProject.id).single();
+  if(loadError||!tx)return alert('ไม่สามารถเปิดรายการเพื่อแก้ไขได้: '+(loadError?.message||'ไม่พบรายการ'));
+
+  const typeInput=prompt('ประเภท (income = เงินเข้า, expense = ค่าใช้จ่าย)',tx.type||'expense');
+  if(typeInput===null)return;
+  const type=typeInput.trim().toLowerCase();
+  if(!['income','expense'].includes(type))return alert('ประเภทต้องเป็น income หรือ expense');
+
+  const descriptionInput=prompt('รายละเอียด',tx.description||'');
+  if(descriptionInput===null)return;
+  const amountInput=prompt('จำนวนเงิน (บาท)',String(tx.amount??0));
+  if(amountInput===null)return;
+  const amount=Number(amountInput);
+  if(!Number.isFinite(amount)||amount<=0)return alert('กรุณากรอกจำนวนเงินมากกว่า 0');
+
+  const categoryInput=prompt('หมวดหมู่',tx.category||'');
+  if(categoryInput===null)return;
+  const noteInput=prompt('หมายเหตุ',tx.note||'');
+  if(noteInput===null)return;
+
+  const {error}=await sb.from('transactions').update({
+    type,
+    description:descriptionInput.trim(),
+    amount,
+    category:categoryInput.trim(),
+    note:noteInput.trim()
+  }).eq('id',id).eq('project_id',currentProject.id);
+  if(error)return alert('แก้ไขรายการไม่สำเร็จ: '+error.message);
+  await refresh();
+  alert('บันทึกการแก้ไขเรียบร้อยแล้ว');
 }
 
 async function deleteTransaction(id){
