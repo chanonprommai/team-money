@@ -1,0 +1,18 @@
+{
+  "name": "ET Works",
+  "short_name": "ET Works",
+  "description": "ET Works team and project management",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f6f8",
+  "theme_color": "#071b42",
+  "icons": [
+    {
+      "src": "./assets/et-works-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
