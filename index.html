@@ -241,11 +241,23 @@ input,select{border-color:#d4dfe5;border-radius:10px}
 @media(max-width:560px){
  #authorizeArea .field{grid-template-columns:1fr!important;gap:5px!important}
 }
+
+/* Compact, collapsible account panel */
+.account-box{top:auto!important;bottom:18px!important;left:5.4%!important;width:220px!important;max-width:220px!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;padding:8px!important;gap:8px!important}
+.account-toggle{display:flex!important;justify-content:space-between!important;align-items:center!important;width:100%!important;min-height:36px!important;padding:7px 10px!important;background:#e8f0f4!important;color:#29475b!important;border-radius:9px!important;font-size:12px!important;font-weight:700!important}
+.account-box.collapsed{width:112px!important}
+.account-box.collapsed #userEmail,.account-box.collapsed #logoutBtn{display:none!important}
+.account-box.collapsed .account-toggle span{transform:rotate(180deg)}
+@media(max-width:900px){
+ .account-box{top:12px!important;bottom:auto!important;right:12px!important;left:auto!important;width:190px!important;max-width:58vw!important;flex-direction:column!important;align-items:stretch!important;padding:7px!important}
+ .account-box.collapsed{width:92px!important}
+ .account-box .account-toggle{min-height:32px!important}
+}
 </style>
 </head>
 <body>
 <header><h1>ET Works</h1></header>
-<div id="userBox" class="account-box"><span id="userEmail"></span><button id="logoutBtn" type="button" class="secondary">Log out</button></div>
+<div id="userBox" class="account-box collapsed"><button id="accountToggleBtn" type="button" class="account-toggle" aria-expanded="false" title="แสดง/ซ่อนบัญชี">บัญชี <span aria-hidden="true">⌄</span></button><span id="userEmail"></span><button id="logoutBtn" type="button" class="secondary">Log out</button></div>
 
 <div id="auth" class="auth card">
   <h2 id="authTitle">เข้าสู่ระบบ</h2>
@@ -578,6 +590,7 @@ function init(){
   document.getElementById('authBtn').onclick=auth;
   document.getElementById('resendConfirmBtn').onclick=resendConfirmation;
   document.getElementById('logoutBtn').onclick=()=>sb.auth.signOut();
+  document.getElementById('accountToggleBtn').onclick=()=>{const box=document.getElementById('userBox');const collapsed=box.classList.toggle('collapsed');document.getElementById('accountToggleBtn').setAttribute('aria-expanded',String(!collapsed));};
   document.getElementById('newProjectBtn').onclick=createProject;
   document.getElementById('editProjectBtn').onclick=editProject;
   document.getElementById('deleteProjectBtn').onclick=deleteProject;
