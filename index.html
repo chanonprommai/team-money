@@ -221,6 +221,7 @@ input,select{border-color:#d4dfe5;border-radius:10px}
   <input id="email" type="email" placeholder="Email" style="width:100%;margin-bottom:8px">
   <input id="password" type="password" placeholder="Password" style="width:100%;margin-bottom:8px">
   <button id="authBtn" style="width:100%">เข้าสู่ระบบ</button>
+  <button id="resendConfirmBtn" type="button" class="secondary hidden" style="width:100%;margin-top:8px">ส่งอีเมลยืนยันอีกครั้ง</button>
   <div id="authMsg" class="error"></div>
 </div>
 
@@ -536,6 +537,7 @@ function init(){
   document.getElementById('loginTab').onclick=()=>setMode('login');
   document.getElementById('signupTab').onclick=()=>setMode('signup');
   document.getElementById('authBtn').onclick=auth;
+  document.getElementById('resendConfirmBtn').onclick=resendConfirmation;
   document.getElementById('logoutBtn').onclick=()=>sb.auth.signOut();
   document.getElementById('newProjectBtn').onclick=createProject;
   document.getElementById('editProjectBtn').onclick=editProject;
@@ -581,8 +583,32 @@ function init(){
   });
 }
 function setMode(m){mode=m;document.getElementById('authTitle').textContent=m==='login'?'เข้าสู่ระบบ':'สมัครสมาชิก';document.getElementById('authBtn').textContent=m==='login'?'เข้าสู่ระบบ':'สมัครสมาชิก';document.getElementById('password').autocomplete=m==='login'?'current-password':'new-password';document.getElementById('password').setAttribute('minlength','6');msg('authMsg','')}
+async function resendConfirmation(){
+  const email=document.getElementById('email').value.trim().toLowerCase();
+  if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+    msg('authMsg','กรุณากรอก Email ให้ถูกต้องก่อนส่งลิงก์ยืนยัน');
+    return;
+  }
+  const btn=document.getElementById('resendConfirmBtn');
+  btn.disabled=true;
+  try{
+    const {error}=await sb.auth.resend({type:'signup',email});
+    if(error){
+      const text=error.message||'ไม่สามารถส่งอีเมลได้';
+      msg('authMsg',text.toLowerCase().includes('rate limit')
+        ?'ส่งอีเมลบ่อยเกินกำหนด กรุณารอสักครู่แล้วลองใหม่ หรือให้ผู้ดูแลระบบตรวจสอบ SMTP'
+        :'ส่งอีเมลยืนยันไม่สำเร็จ: '+text);
+      return;
+    }
+    msg('authMsg','ส่งลิงก์ยืนยันไปที่ '+email+' แล้ว กรุณาตรวจสอบ Inbox และ Spam');
+  }catch(e){
+    msg('authMsg','ส่งอีเมลไม่สำเร็จ: '+(e?.message||'เกิดข้อผิดพลาด'));
+  }finally{btn.disabled=false}
+}
 async function auth(){
   msg('authMsg','');
+  const resendBtn=document.getElementById('resendConfirmBtn');
+  resendBtn.classList.add('hidden');
   const email=document.getElementById('email').value.trim().toLowerCase(), password=document.getElementById('password').value;
   if(!email||!password)return msg('authMsg','กรอก Email และ Password ก่อน');
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return msg('authMsg','รูปแบบ Email ไม่ถูกต้อง');
@@ -590,7 +616,11 @@ async function auth(){
   const btn=document.getElementById('authBtn');btn.disabled=true;
   try{
     const r=mode==='login'?await sb.auth.signInWithPassword({email,password}):await sb.auth.signUp({email,password});
-    if(r.error){msg('authMsg',r.error.message);return}
+    if(r.error){
+      msg('authMsg',r.error.message);
+      if(mode==='login'&&/email not confirmed/i.test(r.error.message||''))resendBtn.classList.remove('hidden');
+      return;
+    }
     if(mode==='signup'){
       if(r.data?.session)msg('authMsg','สมัครสมาชิกสำเร็จ! บัญชีนี้จะปรากฏในรายชื่อ Work Schedules ของทุก Project อัตโนมัติ');
       else msg('authMsg','สมัครสมาชิกสำเร็จ กรุณายืนยัน Email บัญชีจะถูกเพิ่มเป็นสมาชิกทั่วไปในทุก Project อัตโนมัติ');
