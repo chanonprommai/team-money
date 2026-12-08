@@ -1,0 +1,12 @@
+revoke all on function public.is_any_project_admin() from public,anon;
+grant execute on function public.is_any_project_admin() to authenticated;
+revoke all on function public.is_project_admin(uuid) from public,anon;
+grant execute on function public.is_project_admin(uuid) to authenticated;
+revoke all on function public.is_project_member(uuid) from public,anon;
+grant execute on function public.is_project_member(uuid) to authenticated;
+revoke all on function public.get_project_members(uuid) from public,anon;
+grant execute on function public.get_project_members(uuid) to authenticated;
+revoke all on function public.delete_project(uuid) from public,anon;
+grant execute on function public.delete_project(uuid) to authenticated;
+revoke all on function public.add_project_creator_as_admin() from public,anon,authenticated;
+revoke all on function public.handle_new_user() from public,anon,authenticated;
