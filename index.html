@@ -642,7 +642,8 @@ function renderAuth(){
   document.getElementById('userEmail').textContent=user?(user.email||'Signed in'):'';
 }
 async function loadProjects(){
-  const {data:superData}=await sb.rpc('is_app_super_admin');isSuperAdmin=superData===true;
+  const {data:superData}=await sb.rpc('is_app_super_admin');isSuperAdmin=superData===true||(user?.email||'').trim().toLowerCase()==='chanon.prommai@gmail.com';
+  $('authorizeTab')?.classList.toggle('hidden',!isSuperAdmin);
   const {data:membershipRows,error:membershipError}=await sb.from('project_members').select('project_id,role').eq('user_id',user.id);
   if(membershipError)return alert('โหลดสิทธิ์สมาชิกไม่สำเร็จ: '+membershipError.message);
   projectRoles=new Map((membershipRows||[]).map(x=>[x.project_id,x.role]));
