@@ -335,6 +335,7 @@ input,select{border-color:#d4dfe5;border-radius:10px}
 
 <section id="scheduleArea" class="hidden">
  <div class="card" style="margin-bottom:16px"><h2 style="margin:0 0 4px">Team Schedule</h2><span class="muted">Plan meetings, site visits and project activities</span></div>
+ <div id="teamAdminPanel" class="card hidden"><h3 style="margin-top:0">จัดการสมาชิก Project</h3><p class="muted">สมาชิกใหม่ต้องสมัครบัญชีก่อน จากนั้น Admin เพิ่ม Email เข้า Project เพื่อให้ลงตารางงานได้เท่านั้น</p><div class="row"><input id="teamMemberEmail" type="email" placeholder="Email สมาชิกที่สมัครแล้ว" style="flex:1;min-width:220px"><select id="teamMemberRole"><option value="member">สมาชิก (ลงตารางงานเท่านั้น)</option><option value="admin">Admin</option></select><button type="button" id="addTeamMemberBtn">เพิ่มสมาชิก</button></div><div id="teamAdminMsg" class="error"></div></div>
  <div class="content-grid">
   <section class="card">
    <div class="topline">
@@ -378,7 +379,7 @@ input,select{border-color:#d4dfe5;border-radius:10px}
 </div>
 <script>
 
-let sb, user, projects=[], currentProject=null, mode="login";
+let sb, user, projects=[], currentProject=null, mode="login", isAdmin=false, projectRoles=new Map(), currentProjectRole=null;
 let teamMembers=[],monthCursor=new Date(new Date().getFullYear(),new Date().getMonth(),1),selectedDate=toISODate(new Date()),jobs=[],editingId=null,scheduleReady=false,currentPage='home',loadedProjectsUserId=null,loadingProjectsUserId=null;
 const $=id=>document.getElementById(id);
 
@@ -452,7 +453,7 @@ function renderDayJobs(){
  const list=jobs.filter(j=>j.work_date===selectedDate);
  $('selectedTitle').textContent=thaiDate(selectedDate);$('dayCount').textContent=list.length+' งาน';
  if(!list.length){$('dayJobs').innerHTML='<div class="empty">วันนี้ยังไม่มีงาน<br><span class="muted">เพิ่มงานได้จากแบบฟอร์มด้านล่าง</span></div>';return}
- $('dayJobs').innerHTML=list.map(j=>'<article class="job"><div class="job-head"><div><div class="job-title">'+esc(j.job_title)+'</div><div class="job-meta">'+(j.work_site?'📍 '+esc(j.work_site)+'<br>':'')+'🕒 '+esc(timeRange(j))+'<br>👷 '+(j.attendee_ids?.length?memberBadges(j.attendee_ids):esc(attendeeLabel(j)))+(j.note?'<br>📝 '+esc(j.note):'')+'</div></div><div class="job-actions"><button type="button" class="secondary" data-edit="'+j.id+'">แก้ไข</button><button type="button" class="danger" data-delete="'+j.id+'">ลบ</button></div></div></article>').join('');
+ $('dayJobs').innerHTML=list.map(j=>'<article class="job"><div class="job-head"><div><div class="job-title">'+esc(j.job_title)+'</div><div class="job-meta">'+(j.work_site?'📍 '+esc(j.work_site)+'<br>':'')+'🕒 '+esc(timeRange(j))+'<br>👷 '+(j.attendee_ids?.length?memberBadges(j.attendee_ids):esc(attendeeLabel(j)))+(j.note?'<br>📝 '+esc(j.note):'')+'</div></div><div class="job-actions">'+((j.created_by===user.id||currentProjectRole==='admin')?'<button type="button" class="secondary" data-edit="'+j.id+'">แก้ไข</button><button type="button" class="danger" data-delete="'+j.id+'">ลบ</button>':'')+'</div></div></article>').join('');
  $('dayJobs').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editJob(b.dataset.edit));
  $('dayJobs').querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>deleteJob(b.dataset.delete));
 }
@@ -538,6 +539,7 @@ function init(){
   document.getElementById('editProjectBtn').onclick=editProject;
   document.getElementById('deleteProjectBtn').onclick=deleteProject;
   document.getElementById('addTx').onclick=addTransaction;
+  document.getElementById('addTeamMemberBtn').onclick=addTeamMember;
   document.getElementById('homeTab').onclick=()=>showPage('home');
   document.getElementById('recordsTab').onclick=()=>showPage('records');
   document.getElementById('dashboardTab').onclick=()=>showPage('dashboard');
@@ -576,14 +578,23 @@ function init(){
     if(allowedPages.includes(savedPage)&&savedPage!==currentPage)showPage(savedPage);
   });
 }
-function setMode(m){mode=m;document.getElementById('authTitle').textContent=m==='login'?'เข้าสู่ระบบ':'สมัครสมาชิก';document.getElementById('authBtn').textContent=m==='login'?'เข้าสู่ระบบ':'สมัครสมาชิก';msg('authMsg','')}
+function setMode(m){mode=m;document.getElementById('authTitle').textContent=m==='login'?'เข้าสู่ระบบ':'สมัครสมาชิก';document.getElementById('authBtn').textContent=m==='login'?'เข้าสู่ระบบ':'สมัครสมาชิก';document.getElementById('password').autocomplete=m==='login'?'current-password':'new-password';document.getElementById('password').setAttribute('minlength','6');msg('authMsg','')}
 async function auth(){
   msg('authMsg','');
-  const email=document.getElementById('email').value.trim(), password=document.getElementById('password').value;
+  const email=document.getElementById('email').value.trim().toLowerCase(), password=document.getElementById('password').value;
   if(!email||!password)return msg('authMsg','กรอก Email และ Password ก่อน');
-  let r=mode==='login'?await sb.auth.signInWithPassword({email,password}):await sb.auth.signUp({email,password});
-  if(r.error)return msg('authMsg',r.error.message);
-  if(mode==='signup')msg('authMsg','สมัครสำเร็จ ถ้าระบบเปิดยืนยัน Email ให้ไปยืนยันก่อน แล้วค่อยเข้าสู่ระบบ');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return msg('authMsg','รูปแบบ Email ไม่ถูกต้อง');
+  if(password.length<6)return msg('authMsg','Password ต้องมีอย่างน้อย 6 ตัวอักษร');
+  const btn=document.getElementById('authBtn');btn.disabled=true;
+  try{
+    const r=mode==='login'?await sb.auth.signInWithPassword({email,password}):await sb.auth.signUp({email,password});
+    if(r.error){msg('authMsg',r.error.message);return}
+    if(mode==='signup'){
+      if(r.data?.session)msg('authMsg','สมัครสมาชิกสำเร็จ ระบบกำหนดสิทธิ์เริ่มต้นเป็นสมาชิกทั่วไป กรุณาให้ Admin เพิ่ม Email นี้เข้า Project');
+      else msg('authMsg','สมัครสมาชิกสำเร็จ กรุณาตรวจสอบ Email เพื่อยืนยันบัญชี แล้วแจ้ง Admin เพิ่ม Email เข้า Project');
+    }
+  }catch(e){msg('authMsg','ไม่สามารถสมัคร/เข้าสู่ระบบได้: '+(e?.message||'เกิดข้อผิดพลาด'))}
+  finally{btn.disabled=false}
 }
 function renderAuth(){
   document.getElementById('auth').classList.toggle('hidden',!!user);
@@ -591,22 +602,45 @@ function renderAuth(){
   document.getElementById('userEmail').textContent=user?(user.email||'Signed in'):'';
 }
 async function loadProjects(){
+  const {data:membershipRows,error:membershipError}=await sb.from('project_members').select('project_id,role').eq('user_id',user.id);
+  if(membershipError)return alert('โหลดสิทธิ์สมาชิกไม่สำเร็จ: '+membershipError.message);
+  projectRoles=new Map((membershipRows||[]).map(x=>[x.project_id,x.role]));
+  isAdmin=(membershipRows||[]).some(x=>x.role==='admin');
   const {data,error}=await sb.from('projects').select('*').order('created_at',{ascending:true});
   if(error)return alert(error.message);
   projects=data||[];
   const sel=document.getElementById('projectSelect');sel.innerHTML='';
-  if(!projects.length){document.getElementById('projectName').textContent='ยังไม่มี Project';return;}
+  if(!projects.length){currentProject=null;currentProjectRole=null;document.getElementById('projectName').textContent='ยังไม่มี Project ที่ได้รับมอบหมาย';renderAdminTools();showPage('schedule');return;}
   projects.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.appendChild(o)});
   const savedProjectId=localStorage.getItem('etworks_project_'+user.id);
   const selectedProject=projects.find(p=>p.id===savedProjectId)||projects[0];
   sel.value=selectedProject.id;
   await selectProject(selectedProject.id);
   const savedPage=localStorage.getItem('etworks_page_'+user.id);
-  const allowedPages=['home','records','dashboard','schedule'];
-  showPage(allowedPages.includes(savedPage)?savedPage:'home');
+  const allowedPages=isAdmin?['home','records','dashboard','schedule']:['schedule'];
+  showPage(allowedPages.includes(savedPage)?savedPage:(isAdmin?'home':'schedule'));
+}
+function renderAdminTools(){
+ const panel=document.getElementById('teamAdminPanel');
+ if(panel)panel.classList.toggle('hidden',currentProjectRole!=='admin');
+}
+async function addTeamMember(){
+ const email=document.getElementById('teamMemberEmail').value.trim().toLowerCase();
+ const role=document.getElementById('teamMemberRole').value;
+ const out=document.getElementById('teamAdminMsg');out.textContent='';
+ if(!currentProject||currentProjectRole!=='admin')return out.textContent='เฉพาะ Admin ของ Project เท่านั้น';
+ if(!email)return out.textContent='กรุณากรอก Email สมาชิก';
+ const btn=document.getElementById('addTeamMemberBtn');btn.disabled=true;
+ const {data,error}=await sb.rpc('add_project_member',{p_project_id:currentProject.id,p_email:email,p_role:role});
+ btn.disabled=false;
+ if(error)return out.textContent='เพิ่มสมาชิกไม่สำเร็จ: '+error.message;
+ out.textContent='เพิ่มสมาชิก '+email+' เรียบร้อยแล้ว';
+ document.getElementById('teamMemberEmail').value='';
+ await loadTeamMembers();
 }
 async function createSampleProject(){
-  const {data,error}=await sb.from('projects').insert({name:'ตัวอย่างงานติดตั้ง Solar',budget:100000,created_by:user.id}).select().single();
+  if(!isAdmin)return alert('เฉพาะ Admin เท่านั้น');
+  const {data,error}=await sb.rpc('create_project_for_admin',{p_name:'ตัวอย่างงานติดตั้ง Solar',p_budget:100000});
   if(error)return alert(error.message);
   const demo=[
     {project_id:data.id,type:'income',description:'รับมัดจำโครงการ',amount:50000,category:'รายรับ',user_id:user.id,recorded_by:user.email},
@@ -618,10 +652,11 @@ async function createSampleProject(){
   await loadProjects();
 }
 async function createProject(){
+  if(!isAdmin)return alert('เฉพาะ Admin เท่านั้น');
   const name=prompt('ชื่อ Project เช่น ติดตั้ง Solar');
   if(!name)return;
   const b=prompt('งบประมาณ (บาท)','0');
-  const {data,error}=await sb.from('projects').insert({name,budget:Number(b)||0,created_by:user.id}).select().single();
+  const {data,error}=await sb.rpc('create_project_for_admin',{p_name:name,p_budget:Number(b)||0});
   if(error)return alert(error.message);
   await loadProjects();
   selectProject(data.id);
@@ -673,6 +708,7 @@ async function deleteProject(){
 }
 
 function showPage(page){
+  if(!isAdmin&&page!=='schedule')page='schedule';
   currentPage=page;
   if(user?.id)localStorage.setItem('etworks_page_'+user.id,page);
   const home=page==='home',dashboard=page==='dashboard',records=page==='records',schedule=page==='schedule';
@@ -684,6 +720,9 @@ function showPage(page){
   document.getElementById('recordsTab').classList.toggle('secondary',!records);
   document.getElementById('dashboardTab').classList.toggle('secondary',!dashboard);
   document.getElementById('scheduleTab').classList.toggle('secondary',!schedule);
+  document.getElementById('recordsTab').classList.toggle('hidden',!isAdmin);
+  document.getElementById('dashboardTab').classList.toggle('hidden',!isAdmin);
+  document.getElementById('homeTab').classList.toggle('hidden',!isAdmin);
   if(home)renderHome();
   if(dashboard)renderDashboard();
   if(schedule)initSchedule();
@@ -691,6 +730,7 @@ function showPage(page){
 
 async function selectProject(id){
   currentProject=projects.find(p=>p.id===id); if(!currentProject)return;
+  currentProjectRole=projectRoles.get(id)||'member';renderAdminTools();
   if(user?.id)localStorage.setItem('etworks_project_'+user.id,id);
   const projectSelect=document.getElementById('projectSelect');
   if(projectSelect && projectSelect.value!==id)projectSelect.value=id;
