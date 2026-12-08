@@ -208,6 +208,33 @@ input,select{border-color:#d4dfe5;border-radius:10px}
 .home-schedule-count{display:inline-flex;align-items:center;justify-content:center;min-width:25px;height:25px;padding:0 7px;border-radius:999px;background:#e2f3e9;color:#087443;font-size:12px;font-weight:800}
 /* Ensure hidden navigation buttons stay hidden despite sidebar display overrides */
 #app > .page-tabs button.hidden{display:none!important}
+
+/* Authorize form: consistent label and control alignment */
+#authorizeArea .form-grid{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr)!important;
+ gap:12px!important;
+ max-width:760px;
+}
+#authorizeArea .field{
+ display:grid!important;
+ grid-template-columns:110px minmax(0,1fr)!important;
+ align-items:center!important;
+ gap:12px!important;
+ min-width:0!important;
+}
+#authorizeArea .field label{
+ margin:0!important;
+ font-weight:650;
+}
+#authorizeArea .field select{
+ width:100%!important;
+ min-width:0!important;
+ height:44px!important;
+}
+@media(max-width:560px){
+ #authorizeArea .field{grid-template-columns:1fr!important;gap:5px!important}
+}
 </style>
 </head>
 <body>
