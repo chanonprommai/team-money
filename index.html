@@ -231,6 +231,7 @@ input,select{border-color:#d4dfe5;border-radius:10px}
     <button id="recordsTab" class="secondary"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l3 3v13H5V4z"/><path d="M8 10h8M8 14h8M8 18h5"/></svg> Transactions</button>
     <button id="dashboardTab" class="secondary"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17"/><path d="M8 16v-5M13 16V7M18 16v-8"/></svg> Analytics &amp; Profit</button>
     <button id="scheduleTab" class="secondary" onclick="showPage('schedule')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg> Schedule</button>
+    <button id="authorizeTab" class="secondary hidden" onclick="showPage('authorize')">Authorize</button>
   </div></div>
 
   <section id="homeArea">
@@ -369,6 +370,9 @@ input,select{border-color:#d4dfe5;border-radius:10px}
  </div>
 </section>
 
+<section id="authorizeArea" class="hidden">
+ <div class="card"><h2 style="margin-top:0">Authorize / จัดการสิทธิ์ผู้ใช้งาน</h2><p class="muted">เฉพาะ Chanon.prommai เท่านั้นที่กำหนดสิทธิ์ Admin ได้ เลือก Project และบัญชีผู้ใช้ จากนั้นกำหนดเป็น Admin หรือ Member</p><div class="form-grid"><div class="field"><label for="authorizeProject">Project</label><select id="authorizeProject"></select></div><div class="field"><label for="authorizeUser">User (Email)</label><select id="authorizeUser"></select></div><div class="field"><label for="authorizeRole">สิทธิ์</label><select id="authorizeRole"><option value="member">Member — ดูข้อมูลทุกหน้า / แก้ไขไม่ได้</option><option value="admin">Admin — จัดการข้อมูลใน Project</option></select></div></div><div class="row" style="margin-top:12px"><button type="button" id="saveAuthorization">บันทึกสิทธิ์</button><span id="authorizeMsg" class="error"></span></div></div><div class="card"><h3>รายชื่อและสิทธิ์ใน Project</h3><div id="authorizationList" class="muted">เลือก Project เพื่อดูสมาชิก</div></div></section>
+
 </main>
 
 
@@ -382,7 +386,7 @@ input,select{border-color:#d4dfe5;border-radius:10px}
 </div>
 <script>
 
-let sb, user, projects=[], currentProject=null, mode="login", isAdmin=false, projectRoles=new Map(), currentProjectRole=null;
+let sb, user, projects=[], currentProject=null, mode="login", isAdmin=false, isSuperAdmin=false, projectRoles=new Map(), currentProjectRole=null;
 let teamMembers=[],monthCursor=new Date(new Date().getFullYear(),new Date().getMonth(),1),selectedDate=toISODate(new Date()),jobs=[],editingId=null,scheduleReady=false,currentPage='home',loadedProjectsUserId=null,loadingProjectsUserId=null;
 const $=id=>document.getElementById(id);
 
@@ -544,6 +548,8 @@ function init(){
   document.getElementById('deleteProjectBtn').onclick=deleteProject;
   document.getElementById('addTx').onclick=addTransaction;
   document.getElementById('addTeamMemberBtn').onclick=addTeamMember;
+  document.getElementById('saveAuthorization').onclick=saveAuthorization;
+  document.getElementById('authorizeProject').onchange=loadAuthorizationUsers;
   document.getElementById('homeTab').onclick=()=>showPage('home');
   document.getElementById('recordsTab').onclick=()=>showPage('records');
   document.getElementById('dashboardTab').onclick=()=>showPage('dashboard');
@@ -634,6 +640,7 @@ function renderAuth(){
   document.getElementById('userEmail').textContent=user?(user.email||'Signed in'):'';
 }
 async function loadProjects(){
+  const {data:superData}=await sb.rpc('is_app_super_admin');isSuperAdmin=superData===true;
   const {data:membershipRows,error:membershipError}=await sb.from('project_members').select('project_id,role').eq('user_id',user.id);
   if(membershipError)return alert('โหลดสิทธิ์สมาชิกไม่สำเร็จ: '+membershipError.message);
   projectRoles=new Map((membershipRows||[]).map(x=>[x.project_id,x.role]));
@@ -641,6 +648,7 @@ async function loadProjects(){
   const {data,error}=await sb.from('projects').select('*').order('created_at',{ascending:true});
   if(error)return alert(error.message);
   projects=data||[];
+  const authSel=$('authorizeProject');if(authSel)authSel.innerHTML=projects.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('');
   const sel=document.getElementById('projectSelect');sel.innerHTML='';
   if(!projects.length){currentProject=null;currentProjectRole=null;document.getElementById('projectName').textContent='ยังไม่มี Project ที่ได้รับมอบหมาย';renderAdminTools();showPage('schedule');return;}
   projects.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.appendChild(o)});
@@ -649,12 +657,38 @@ async function loadProjects(){
   sel.value=selectedProject.id;
   await selectProject(selectedProject.id);
   const savedPage=localStorage.getItem('etworks_page_'+user.id);
-  const allowedPages=isAdmin?['home','records','dashboard','schedule']:['schedule'];
-  showPage(allowedPages.includes(savedPage)?savedPage:(isAdmin?'home':'schedule'));
+  const allowedPages=['home','records','dashboard','schedule',...(isSuperAdmin?['authorize']:[])];
+  showPage(allowedPages.includes(savedPage)?savedPage:'home');
+  renderProjectControls();
+}
+function renderProjectControls(){
+ const canManage=isAdmin;
+ ['newProjectBtn','editProjectBtn','deleteProjectBtn'].forEach(id=>{const el=$(id);if(el)el.classList.toggle('hidden',!canManage)});
+ const addTx=$('addTx');if(addTx)addTx.classList.toggle('hidden',!canManage);
+ const addCard=addTx?.closest('.card');if(addCard)addCard.classList.toggle('hidden',!canManage);
+ document.querySelectorAll('.empty-project-panel button').forEach(b=>b.classList.toggle('hidden',!canManage));
+}
+async function loadAuthorizationUsers(){
+ if(!isSuperAdmin)return;
+ const projectId=$('authorizeProject').value||currentProject?.id;if(!projectId)return;
+ const {data,error}=await sb.rpc('list_authorization_users',{p_project_id:projectId});const host=$('authorizationList');
+ if(error){host.textContent='โหลดรายชื่อไม่สำเร็จ: '+error.message;return}
+ const users=data||[];$('authorizeUser').innerHTML=users.map(u=>'<option value="'+esc(u.user_id)+'">'+esc(u.email)+'</option>').join('');
+ host.innerHTML=users.length?'<div style="overflow:auto"><table><thead><tr><th>Email</th><th>สิทธิ์</th></tr></thead><tbody>'+users.map(u=>'<tr><td>'+esc(u.email)+'</td><td>'+(u.role==='admin'?'Admin':'Member')+'</td></tr>').join('')+'</tbody></table></div>':'ยังไม่มีบัญชีผู้ใช้';
+ const selected=users.find(u=>u.user_id===$('authorizeUser').value)||users[0];if(selected)$('authorizeRole').value=selected.role;
+ $('authorizeUser').onchange=()=>{const u=users.find(x=>x.user_id===$('authorizeUser').value);if(u)$('authorizeRole').value=u.role};
+}
+async function saveAuthorization(){
+ if(!isSuperAdmin)return;
+ const projectId=$('authorizeProject').value,userId=$('authorizeUser').value,role=$('authorizeRole').value;$('authorizeMsg').textContent='';
+ if(!projectId||!userId)return $('authorizeMsg').textContent='เลือก Project และ User ก่อน';
+ const {error}=await sb.rpc('set_project_member_role',{p_project_id:projectId,p_user_id:userId,p_role:role});
+ if(error)return $('authorizeMsg').textContent='บันทึกไม่สำเร็จ: '+error.message;
+ $('authorizeMsg').textContent='บันทึกสิทธิ์เรียบร้อยแล้ว';await loadAuthorizationUsers();await loadProjects();
 }
 function renderAdminTools(){
  const panel=document.getElementById('teamAdminPanel');
- if(panel)panel.classList.toggle('hidden',currentProjectRole!=='admin');
+ if(panel)panel.classList.add('hidden');
 }
 async function addTeamMember(){
  const email=document.getElementById('teamMemberEmail').value.trim().toLowerCase();
@@ -695,6 +729,7 @@ async function createProject(){
 }
 
 async function editProject(){
+  if(!isAdmin)return alert('เฉพาะ Admin เท่านั้น');
   if(!currentProject)return alert('ยังไม่ได้เลือก Project');
   const projectId=currentProject.id;
   const nameInput=prompt('แก้ไขชื่อ Project',currentProject.name);
@@ -717,6 +752,7 @@ async function editProject(){
 }
 
 async function deleteProject(){
+  if(!isAdmin)return alert('เฉพาะ Admin เท่านั้น');
   if(!currentProject)return alert('ยังไม่ได้เลือก Project');
   const ok=confirm(`ต้องการลบ Project "${currentProject.name}" ใช่หรือไม่?\n\nรายการเงินเข้าและค่าใช้จ่ายทั้งหมดของ Project นี้จะถูกลบด้วย และไม่สามารถกู้คืนได้`);
   if(!ok)return;
@@ -740,29 +776,34 @@ async function deleteProject(){
 }
 
 function showPage(page){
-  if(!isAdmin&&page!=='schedule')page='schedule';
+  if(page==='authorize'&&!isSuperAdmin)page='home';
   currentPage=page;
   if(user?.id)localStorage.setItem('etworks_page_'+user.id,page);
-  const home=page==='home',dashboard=page==='dashboard',records=page==='records',schedule=page==='schedule';
+  const home=page==='home',dashboard=page==='dashboard',records=page==='records',schedule=page==='schedule',authorize=page==='authorize';
   document.getElementById('homeArea').classList.toggle('hidden',!home);
   document.getElementById('projectArea').classList.toggle('hidden',!records);
   document.getElementById('dashboardArea').classList.toggle('hidden',!dashboard);
   document.getElementById('scheduleArea').classList.toggle('hidden',!schedule);
+  document.getElementById('authorizeArea').classList.toggle('hidden',!authorize);
   document.getElementById('homeTab').classList.toggle('secondary',!home);
   document.getElementById('recordsTab').classList.toggle('secondary',!records);
   document.getElementById('dashboardTab').classList.toggle('secondary',!dashboard);
   document.getElementById('scheduleTab').classList.toggle('secondary',!schedule);
-  document.getElementById('recordsTab').classList.toggle('hidden',!isAdmin);
-  document.getElementById('dashboardTab').classList.toggle('hidden',!isAdmin);
-  document.getElementById('homeTab').classList.toggle('hidden',!isAdmin);
+  document.getElementById('recordsTab').classList.remove('hidden');
+  document.getElementById('dashboardTab').classList.remove('hidden');
+  document.getElementById('homeTab').classList.remove('hidden');
+  document.getElementById('authorizeTab').classList.toggle('hidden',!isSuperAdmin);
+  document.getElementById('authorizeTab').classList.toggle('secondary',!authorize);
   if(home)renderHome();
   if(dashboard)renderDashboard();
   if(schedule)initSchedule();
+  if(authorize)loadAuthorizationUsers();
+  renderProjectControls();
 }
 
 async function selectProject(id){
   currentProject=projects.find(p=>p.id===id); if(!currentProject)return;
-  currentProjectRole=projectRoles.get(id)||'member';renderAdminTools();
+  currentProjectRole=projectRoles.get(id)||'member';isAdmin=currentProjectRole==='admin';renderAdminTools();renderProjectControls();
   if(user?.id)localStorage.setItem('etworks_project_'+user.id,id);
   const projectSelect=document.getElementById('projectSelect');
   if(projectSelect && projectSelect.value!==id)projectSelect.value=id;
@@ -784,6 +825,7 @@ async function refresh(){
   document.getElementById('progress').style.width=pct+'%';
   document.getElementById('progressText').textContent=pct.toFixed(1)+'% ของงบถูกใช้ไป';
   document.getElementById('txTable').innerHTML=(data||[]).map(t=>`<tr><td>${new Date(t.created_at).toLocaleDateString('th-TH')}</td><td>${t.type==='income'?'เงินเข้า':'ค่าใช้จ่าย'}</td><td>${escapeHtml(t.description||'-')}</td><td>${escapeHtml(t.category||'-')}</td><td class="${t.type==='income'?'money-positive':'money-negative'}" style="font-weight:700">${t.type==='income'?'+':'-'}${money(t.amount)}</td><td>${escapeHtml(t.recorded_by||'-')}</td><td>${escapeHtml(t.note||'-')}</td><td style="white-space:nowrap"><button class="secondary" type="button" onclick="editTransaction('${t.id}')">✏️ แก้ไข</button> <button class="danger" type="button" onclick="deleteTransaction('${t.id}')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg> ลบ</button></td></tr>`).join('');
+  if(!isAdmin)document.querySelectorAll('#txTable button').forEach(b=>b.remove());
   await renderDashboard();
 }
 
@@ -901,6 +943,7 @@ async function renderDashboard(){
 }
 
 async function editTransaction(id){
+  if(!isAdmin)return alert('เฉพาะ Admin เท่านั้น');
   if(!currentProject||!id)return;
   const {data:tx,error:loadError}=await sb.from('transactions').select('*').eq('id',id).eq('project_id',currentProject.id).single();
   if(loadError||!tx)return alert('ไม่สามารถเปิดรายการเพื่อแก้ไขได้: '+(loadError?.message||'ไม่พบรายการ'));
@@ -942,6 +985,7 @@ async function editTransaction(id){
 }
 
 async function deleteTransaction(id){
+  if(!isAdmin)return alert('เฉพาะ Admin เท่านั้น');
   if(!currentProject||!id)return;
   const ok=confirm('ยืนยันลบรายการนี้ใช่หรือไม่?\\n\\nเมื่อลบแล้วจะไม่สามารถกู้คืนได้');
   if(!ok)return;
@@ -953,6 +997,7 @@ async function deleteTransaction(id){
 async function addTransaction(){
   msg('txMsg','');
   if(!currentProject)return msg('txMsg','สร้าง Project ก่อน');
+  if(!isAdmin)return msg('txMsg','บัญชี Member ดูข้อมูลได้อย่างเดียว ต้องเป็น Admin จึงจะบันทึกรายการได้');
   const type=document.getElementById('type').value, description=document.getElementById('desc').value.trim(), amount=Number(document.getElementById('amount').value), category=document.getElementById('category').value.trim(), note=document.getElementById('note').value.trim();
   if(!amount||amount<=0)return msg('txMsg','กรอกจำนวนเงิน');
   const {error}=await sb.from('transactions').insert({project_id:currentProject.id,type,description,amount,category,note,user_id:user.id,recorded_by:user.email});
