@@ -644,6 +644,7 @@ function renderAuth(){
 async function loadProjects(){
   const {data:superData}=await sb.rpc('is_app_super_admin');isSuperAdmin=superData===true||(user?.email||'').trim().toLowerCase()==='chanon.prommai@gmail.com';
   $('authorizeTab')?.classList.toggle('hidden',!isSuperAdmin);
+  if($('authorizeTab'))$('authorizeTab').style.setProperty('display',isSuperAdmin?'flex':'none','important');
   const {data:membershipRows,error:membershipError}=await sb.from('project_members').select('project_id,role').eq('user_id',user.id);
   if(membershipError)return alert('โหลดสิทธิ์สมาชิกไม่สำเร็จ: '+membershipError.message);
   projectRoles=new Map((membershipRows||[]).map(x=>[x.project_id,x.role]));
@@ -796,6 +797,7 @@ function showPage(page){
   document.getElementById('dashboardTab').classList.remove('hidden');
   document.getElementById('homeTab').classList.remove('hidden');
   document.getElementById('authorizeTab').classList.toggle('hidden',!isSuperAdmin);
+  document.getElementById('authorizeTab').style.setProperty('display',isSuperAdmin?'flex':'none','important');
   document.getElementById('authorizeTab').classList.toggle('secondary',!authorize);
   if(home)renderHome();
   if(dashboard)renderDashboard();
