@@ -337,7 +337,7 @@ input,select{border-color:#d4dfe5;border-radius:10px}
 
 <section id="scheduleArea" class="hidden">
  <div class="card" style="margin-bottom:16px"><h2 style="margin:0 0 4px">Team Schedule</h2><span class="muted">Plan meetings, site visits and project activities</span></div>
- <div id="teamAdminPanel" class="card hidden"><h3 style="margin-top:0">จัดการสมาชิก Project</h3><p class="muted">สมาชิกใหม่ต้องสมัครบัญชีก่อน จากนั้น Admin เพิ่ม Email เข้า Project เพื่อให้ลงตารางงานได้เท่านั้น</p><div class="row"><input id="teamMemberEmail" type="email" placeholder="Email สมาชิกที่สมัครแล้ว" style="flex:1;min-width:220px"><select id="teamMemberRole"><option value="member">สมาชิก (ลงตารางงานเท่านั้น)</option><option value="admin">Admin</option></select><button type="button" id="addTeamMemberBtn">เพิ่มสมาชิก</button></div><div id="teamAdminMsg" class="error"></div></div>
+ <div id="teamAdminPanel" class="card hidden"><h3 style="margin-top:0">จัดการสิทธิ์ Admin</h3><p class="muted">สมาชิกที่สมัครในระบบจะปรากฏในรายชื่อ Work Schedules ของทุก Project อัตโนมัติ โดยได้สิทธิ์สมาชิกทั่วไปเท่านั้น ส่วนนี้ใช้เพิ่มสิทธิ์ Admin ให้บัญชีที่สมัครแล้ว</p><div class="row"><input id="teamMemberEmail" type="email" placeholder="Email บัญชีที่ต้องการให้สิทธิ์ Admin" style="flex:1;min-width:220px"><select id="teamMemberRole"><option value="admin">Admin</option></select><button type="button" id="addTeamMemberBtn">กำหนดสิทธิ์ Admin</button></div><div id="teamAdminMsg" class="error"></div></div>
  <div class="content-grid">
   <section class="card">
    <div class="topline">
@@ -501,7 +501,7 @@ async function initSchedule(){
 }
 async function loadScheduleProject(){
  if(!currentProject){
-  $('calendar').innerHTML='<div class="empty">ยังไม่ได้รับมอบหมาย Project กรุณาแจ้ง Admin ให้เพิ่ม Email ของคุณเข้าทีมก่อน</div>';
+  $('calendar').innerHTML='<div class="empty">ยังไม่มี Project ในระบบ หรือบัญชียังโหลดสิทธิ์ไม่เสร็จ กรุณาลองเข้าสู่ระบบใหม่อีกครั้ง</div>';
   $('dayJobs').innerHTML='';
   $('attendeeChoices').innerHTML='';
   return;
@@ -592,8 +592,8 @@ async function auth(){
     const r=mode==='login'?await sb.auth.signInWithPassword({email,password}):await sb.auth.signUp({email,password});
     if(r.error){msg('authMsg',r.error.message);return}
     if(mode==='signup'){
-      if(r.data?.session)msg('authMsg','สมัครสมาชิกสำเร็จ ระบบกำหนดสิทธิ์เริ่มต้นเป็นสมาชิกทั่วไป กรุณาให้ Admin เพิ่ม Email นี้เข้า Project');
-      else msg('authMsg','สมัครสมาชิกสำเร็จ กรุณาตรวจสอบ Email เพื่อยืนยันบัญชี แล้วแจ้ง Admin เพิ่ม Email เข้า Project');
+      if(r.data?.session)msg('authMsg','สมัครสมาชิกสำเร็จ! บัญชีนี้จะปรากฏในรายชื่อ Work Schedules ของทุก Project อัตโนมัติ');
+      else msg('authMsg','สมัครสมาชิกสำเร็จ กรุณายืนยัน Email บัญชีจะถูกเพิ่มเป็นสมาชิกทั่วไปในทุก Project อัตโนมัติ');
     }
   }catch(e){msg('authMsg','ไม่สามารถสมัคร/เข้าสู่ระบบได้: '+(e?.message||'เกิดข้อผิดพลาด'))}
   finally{btn.disabled=false}
