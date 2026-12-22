@@ -253,6 +253,26 @@ input,select{border-color:#d4dfe5;border-radius:10px}
  .account-box.collapsed{width:92px!important}
  .account-box .account-toggle{min-height:32px!important}
 }
+
+/* Team Schedule yearly/monthly overview */
+#scheduleArea .summary-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+#scheduleArea .summary-controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#scheduleArea .summary-controls strong{min-width:58px;text-align:center}
+#scheduleArea .summary-controls button{padding:8px 12px}
+#scheduleArea .summary-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+#scheduleArea .summary-stat{background:#f5f8fa;border:1px solid #e3ebef;border-radius:11px;padding:12px 14px}
+#scheduleArea .summary-stat b{display:block;font-size:22px;margin-top:3px;color:#172b3a}
+#scheduleArea .schedule-gantt{overflow-x:auto;border:1px solid #e2e8ee;border-radius:12px}
+#scheduleArea .gantt-grid{display:grid;min-width:760px}
+#scheduleArea .gantt-head,#scheduleArea .gantt-row{display:grid;align-items:stretch}
+#scheduleArea .gantt-head{background:#f1f5f8;color:#536575;font-size:12px;font-weight:750;position:sticky;top:0}
+#scheduleArea .gantt-label{position:sticky;left:0;z-index:2;background:#fff;padding:10px 12px;border-right:1px solid #e2e8ee;min-width:190px;font-size:13px}
+#scheduleArea .gantt-head .gantt-label{background:#f1f5f8;z-index:3}
+#scheduleArea .gantt-cell{min-width:0;text-align:center;padding:9px 2px;border-right:1px solid #edf1f4;border-bottom:1px solid #edf1f4;font-size:11px;color:#64748b}
+#scheduleArea .gantt-row:last-child .gantt-cell,#scheduleArea .gantt-row:last-child .gantt-label{border-bottom:0}
+#scheduleArea .gantt-mark{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 5px;border-radius:6px;background:#dff0f5;color:#087895;font-size:10px;font-weight:800;white-space:nowrap}
+#scheduleArea .gantt-empty{padding:24px;text-align:center;color:#718096}
+@media(max-width:650px){#scheduleArea .summary-stats{grid-template-columns:repeat(3,minmax(0,1fr))}#scheduleArea .summary-stat{padding:9px}#scheduleArea .summary-stat b{font-size:18px}#scheduleArea .summary-toolbar{align-items:flex-start}}
 </style>
 </head>
 <body>
@@ -387,7 +407,17 @@ input,select{border-color:#d4dfe5;border-radius:10px}
 <section id="scheduleArea" class="hidden">
  <div class="card" style="margin-bottom:16px"><h2 style="margin:0 0 4px">Team Schedule</h2><span class="muted">Plan meetings, site visits and project activities</span></div>
  <div id="teamAdminPanel" class="card hidden"><h3 style="margin-top:0">จัดการสิทธิ์ Admin</h3><p class="muted">สมาชิกที่สมัครในระบบจะปรากฏในรายชื่อ Work Schedules ของทุก Project อัตโนมัติ โดยได้สิทธิ์สมาชิกทั่วไปเท่านั้น ส่วนนี้ใช้เพิ่มสิทธิ์ Admin ให้บัญชีที่สมัครแล้ว</p><div class="row"><input id="teamMemberEmail" type="email" placeholder="Email บัญชีที่ต้องการให้สิทธิ์ Admin" style="flex:1;min-width:220px"><select id="teamMemberRole"><option value="admin">Admin</option></select><button type="button" id="addTeamMemberBtn">กำหนดสิทธิ์ Admin</button></div><div id="teamAdminMsg" class="error"></div></div>
- <div class="content-grid">
+ 
+ <section id="scheduleSummary" class="card" style="margin-bottom:16px">
+  <div class="summary-toolbar">
+   <div><h3 style="margin:0 0 4px">Schedule Overview</h3><span class="muted">ภาพรวมแผนงานตามช่วงเวลา</span></div>
+   <div class="summary-controls"><button type="button" id="summaryYearPrev" class="secondary">‹</button><strong id="summaryYearLabel"></strong><button type="button" id="summaryYearNext" class="secondary">›</button><button type="button" id="summaryYearMode">รายปี</button><button type="button" id="summaryMonthMode" class="secondary">รายเดือน</button></div>
+  </div>
+  <div id="scheduleSummaryStats" class="summary-stats"></div>
+  <div id="scheduleGantt" class="schedule-gantt"></div>
+  <div class="muted" style="font-size:12px;margin-top:10px">หมายเหตุ: ตารางงานปัจจุบันบันทึกเป็นวันที่ทำงาน (Work Date) จึงแสดงเป็นจุด/แถบในวันที่กำหนด ยังไม่ใช่ช่วงระยะเวลาเริ่มต้น–สิ้นสุดของ Project</div>
+ </section>
+<div class="content-grid">
   <section class="card">
    <div class="topline">
     <div class="row"><button id="prevMonth" class="secondary">‹</button><div id="monthTitle" class="month-title"></div><button id="nextMonth" class="secondary">›</button></div>
@@ -434,7 +464,7 @@ input,select{border-color:#d4dfe5;border-radius:10px}
 <script>
 
 let sb, user, projects=[], currentProject=null, mode="login", isAdmin=false, isSuperAdmin=false, projectRoles=new Map(), currentProjectRole=null;
-let teamMembers=[],monthCursor=new Date(new Date().getFullYear(),new Date().getMonth(),1),selectedDate=toISODate(new Date()),jobs=[],editingId=null,scheduleReady=false,currentPage='home',loadedProjectsUserId=null,loadingProjectsUserId=null;
+let teamMembers=[],monthCursor=new Date(new Date().getFullYear(),new Date().getMonth(),1),selectedDate=toISODate(new Date()),jobs=[],editingId=null,scheduleReady=false,scheduleSummaryMode='year',currentPage='home',loadedProjectsUserId=null,loadingProjectsUserId=null;
 const $=id=>document.getElementById(id);
 
 
@@ -480,11 +510,36 @@ function attendeeLabel(j){
 }
 async function loadJobs(){
  if(!currentProject)return;
- const start=toISODate(monthCursor),end=toISODate(new Date(monthCursor.getFullYear(),monthCursor.getMonth()+1,0));
- const {data,error}=await sb.from('work_schedules').select('*').eq('project_id',currentProject.id).gte('work_date',start).lte('work_date',end).order('start_time',{ascending:true});
+ const year=monthCursor.getFullYear(),start=year+'-01-01',end=year+'-12-31';
+ const {data,error}=await sb.from('work_schedules').select('*').eq('project_id',currentProject.id).gte('work_date',start).lte('work_date',end).order('work_date',{ascending:true}).order('start_time',{ascending:true});
  if(error){$('dayJobs').innerHTML='<div class="empty">โหลดตารางงานไม่สำเร็จ: '+esc(error.message)+'</div>';return}
  jobs=data||[];
- renderCalendar();renderDayJobs();
+ renderCalendar();renderDayJobs();renderScheduleSummary();
+}
+function renderScheduleSummary(){
+ const year=monthCursor.getFullYear(),month=monthCursor.getMonth(),yearJobs=jobs.filter(j=>String(j.work_date||'').startsWith(String(year)));
+ const monthJobs=yearJobs.filter(j=>Number(String(j.work_date).slice(5,7))===month+1);
+ const daysInMonth=new Date(year,month+1,0).getDate();
+ const monthNames=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+ $('summaryYearLabel').textContent=year;
+ $('summaryYearMode').classList.toggle('secondary',scheduleSummaryMode!=='year');
+ $('summaryMonthMode').classList.toggle('secondary',scheduleSummaryMode!=='month');
+ $('scheduleSummaryStats').innerHTML='<div class="summary-stat"><span class="muted">งานทั้งปี</span><b>'+yearJobs.length+'</b></div><div class="summary-stat"><span class="muted">งานเดือนที่เลือก</span><b>'+monthJobs.length+'</b></div><div class="summary-stat"><span class="muted">สมาชิกที่ถูกจัดงาน</span><b>'+new Set(yearJobs.flatMap(j=>j.attendee_ids||[])).size+'</b></div>';
+ if(!yearJobs.length){$('scheduleGantt').innerHTML='<div class="gantt-empty">ยังไม่มีงานในปี '+year+'</div>';return}
+ const labelCol='minmax(190px,1.5fr)';
+ let out='';
+ if(scheduleSummaryMode==='year'){
+  const cols='grid-template-columns:'+labelCol+' repeat(12,minmax(42px,1fr))';
+  out='<div class="gantt-grid" style="'+cols+'"><div class="gantt-head" style="'+cols+'"><div class="gantt-label">ชื่องาน / ประเภท</div>'+monthNames.map(m=>'<div class="gantt-cell">'+m+'</div>').join('')+'</div>';
+  yearJobs.forEach(j=>{const m=Number(String(j.work_date).slice(5,7))-1;out+='<div class="gantt-row" style="'+cols+'"><div class="gantt-label"><strong>'+esc(j.job_title)+'</strong><div class="muted" style="font-size:11px">'+esc(j.work_type||'งานทั่วไป')+' · '+esc(String(j.work_date).slice(8,10)+' '+monthNames[m])+'</div></div>'+monthNames.map((x,i)=>'<div class="gantt-cell">'+(i===m?'<span class="gantt-mark">'+String(j.work_date).slice(8,10)+'</span>':'')+'</div>').join('')+'</div>'});
+  out+='</div>';
+ }else{
+  const cols='grid-template-columns:'+labelCol+' repeat('+daysInMonth+',minmax(28px,1fr))';
+  out='<div class="gantt-grid" style="'+cols+'"><div class="gantt-head" style="'+cols+'"><div class="gantt-label">'+monthNames[month]+' '+year+'</div>'+Array.from({length:daysInMonth},(_,i)=>'<div class="gantt-cell">'+(i+1)+'</div>').join('')+'</div>';
+  monthJobs.forEach(j=>{const d=Number(String(j.work_date).slice(8,10))-1;out+='<div class="gantt-row" style="'+cols+'"><div class="gantt-label"><strong>'+esc(j.job_title)+'</strong><div class="muted" style="font-size:11px">'+esc(j.work_type||'งานทั่วไป')+' · '+esc(j.work_date)+'</div></div>'+Array.from({length:daysInMonth},(_,i)=>'<div class="gantt-cell">'+(i===d?'<span class="gantt-mark">●</span>':'')+'</div>').join('')+'</div>'});
+  out+='</div>';
+ }
+ $('scheduleGantt').innerHTML=out;
 }
 function renderCalendar(){
  $('monthTitle').textContent=monthCursor.toLocaleDateString('th-TH',{month:'long',year:'numeric'});
@@ -549,6 +604,10 @@ async function initSchedule(){
  $('todayBtn').onclick=()=>{const d=new Date();monthCursor=new Date(d.getFullYear(),d.getMonth(),1);selectDate(toISODate(d))};
  $('jobForm').onsubmit=saveJob;
  $('cancelEdit').onclick=()=>resetForm();
+ $('summaryYearPrev').onclick=()=>{monthCursor=new Date(monthCursor.getFullYear()-1,monthCursor.getMonth(),1);loadJobs()};
+ $('summaryYearNext').onclick=()=>{monthCursor=new Date(monthCursor.getFullYear()+1,monthCursor.getMonth(),1);loadJobs()};
+ $('summaryYearMode').onclick=()=>{scheduleSummaryMode='year';renderScheduleSummary()};
+ $('summaryMonthMode').onclick=()=>{scheduleSummaryMode='month';renderScheduleSummary()};
  await loadScheduleProject();
 }
 async function loadScheduleProject(){
