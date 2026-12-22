@@ -591,7 +591,7 @@ function renderScheduleSummary(){
    const st=rawStart<startOfYear?startOfYear:rawStart,en=rawEnd>endOfYear?endOfYear:rawEnd;
    const sm=Number(st.slice(5,7))-1,em=Number(en.slice(5,7))-1,c=scheduleColor(j.work_type);
    const title=esc(j.job_title||'งานตามกำหนด');
-   out+='<div class="range-row"><div class="range-name"><strong>'+title+'</strong><small>'+esc(j.work_type||'งานทั่วไป')+' · '+st+' ถึง '+en+'</small></div><div class="range-track">'+monthNames.map((m,i)=>'<span class="range-cell"></span>').join('')+'<button type="button" class="range-bar" data-gantt-date="'+esc(rawStart)+'" style="--bar-bg:'+c[0]+';--bar-fg:'+c[1]+';--bar-border:'+c[2]+';grid-column:'+(sm+1)+' / '+(em+2)+'" title="'+title+' · '+st+' ถึง '+en+'">'+(em-sm>1?title:'')+'</button></div></div>';
+   out+='<div class="range-row"><div class="range-name"><strong>'+title+'</strong><small>'+esc(j.work_type||'งานทั่วไป')+' · '+st+' ถึง '+en+'</small></div><div class="range-track"><button type="button" class="range-bar" data-gantt-date="'+esc(rawStart)+'" style="--bar-bg:'+c[0]+';--bar-fg:'+c[1]+';--bar-border:'+c[2]+';grid-column:'+(sm+1)+' / '+(em+2)+'" title="'+title+' · '+st+' ถึง '+en+'">'+(em-sm>1?title:'')+'</button></div></div>';
   });
   out+='</div>';
  }else{
@@ -601,7 +601,7 @@ function renderScheduleSummary(){
    const rawStart=j.start_date||j.work_date,rawEnd=j.end_date||j.work_date;
    const st=rawStart<monthStart?monthStart:rawStart,en=rawEnd>monthEnd?monthEnd:rawEnd;
    const sd=Number(st.slice(8,10)),ed=Number(en.slice(8,10)),c=scheduleColor(j.work_type),title=esc(j.job_title||'งานตามกำหนด');
-   out+='<div class="range-row"><div class="range-name"><strong>'+title+'</strong><small>'+esc(j.work_type||'งานทั่วไป')+' · '+st+' ถึง '+en+'</small></div><div class="range-track">'+Array.from({length:days},()=>'<span class="range-cell"></span>').join('')+'<button type="button" class="range-bar" data-gantt-date="'+esc(rawStart)+'" style="--bar-bg:'+c[0]+';--bar-fg:'+c[1]+';--bar-border:'+c[2]+';grid-column:'+sd+' / '+(ed+1)+'" title="'+title+' · '+st+' ถึง '+en+'">'+(ed-sd>2?title:'')+'</button></div></div>';
+   out+='<div class="range-row"><div class="range-name"><strong>'+title+'</strong><small>'+esc(j.work_type||'งานทั่วไป')+' · '+st+' ถึง '+en+'</small></div><div class="range-track"><button type="button" class="range-bar" data-gantt-date="'+esc(rawStart)+'" style="--bar-bg:'+c[0]+';--bar-fg:'+c[1]+';--bar-border:'+c[2]+';grid-column:'+sd+' / '+(ed+1)+'" title="'+title+' · '+st+' ถึง '+en+'">'+(ed-sd>2?title:'')+'</button></div></div>';
   });
   out+='</div>';
  }
@@ -1210,3 +1210,23 @@ init();
 #scheduleArea .range-gantt-month .range-track{grid-template-columns:repeat(31,minmax(0,1fr))}
 #scheduleArea .range-gantt-month .range-row .range-track{min-height:42px}
 @media(max-width:650px){#scheduleArea .summary-stats{grid-template-columns:1fr 1fr}#scheduleArea .range-head,#scheduleArea .range-row{grid-template-columns:200px minmax(600px,1fr)}}
+
+/* Fix Gantt track: keep duration bars on the same grid row */
+#scheduleArea .range-row .range-track{
+ position:relative;
+ display:grid;
+ grid-template-columns:repeat(12,minmax(0,1fr));
+ align-items:center;
+ min-height:48px;
+ background:repeating-linear-gradient(to right,transparent 0,transparent calc(8.333333% - 1px),#e8edf2 calc(8.333333% - 1px),#e8edf2 8.333333%);
+}
+#scheduleArea .range-row .range-track .range-bar{
+ grid-row:1;
+ z-index:2;
+ width:100%;
+ min-width:0;
+}
+#scheduleArea .range-gantt-month .range-row .range-track{
+ grid-template-columns:repeat(31,minmax(0,1fr));
+ background:repeating-linear-gradient(to right,transparent 0,transparent calc(3.225806% - 1px),#e8edf2 calc(3.225806% - 1px),#e8edf2 3.225806%);
+}
