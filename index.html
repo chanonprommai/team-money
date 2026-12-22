@@ -273,6 +273,43 @@ input,select{border-color:#d4dfe5;border-radius:10px}
 #scheduleArea .gantt-mark{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 5px;border-radius:6px;background:#dff0f5;color:#087895;font-size:10px;font-weight:800;white-space:nowrap}
 #scheduleArea .gantt-empty{padding:24px;text-align:center;color:#718096}
 @media(max-width:650px){#scheduleArea .summary-stats{grid-template-columns:repeat(3,minmax(0,1fr))}#scheduleArea .summary-stat{padding:9px}#scheduleArea .summary-stat b{font-size:18px}#scheduleArea .summary-toolbar{align-items:flex-start}}
+
+/* Colorful, simplified schedule timeline */
+#scheduleArea .summary-toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+#scheduleArea .summary-controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#scheduleArea .summary-controls strong{min-width:62px;text-align:center;font-size:19px;color:#203b59}
+#scheduleArea .summary-controls button{padding:8px 12px}
+#scheduleArea .summary-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+#scheduleArea .summary-stat{position:relative;overflow:hidden;border:1px solid transparent;border-radius:13px;padding:14px 16px;min-height:92px}
+#scheduleArea .summary-stat span{font-size:12px;font-weight:650}
+#scheduleArea .summary-stat b{display:inline-block;font-size:27px;line-height:1.2;margin:8px 7px 0 0}
+#scheduleArea .summary-stat small{font-size:12px}
+#scheduleArea .stat-blue{background:#eaf3ff;border-color:#d6e7ff;color:#285d9c}
+#scheduleArea .stat-orange{background:#fff0e5;border-color:#ffe0c8;color:#a95722}
+#scheduleArea .stat-green{background:#e7f7ee;border-color:#ccebd8;color:#26734b}
+#scheduleArea .schedule-legend{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:14px 0}
+#scheduleArea .schedule-legend-item{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#506174}
+#scheduleArea .schedule-legend-item i{width:13px;height:13px;border:1px solid;border-radius:4px}
+#scheduleArea .schedule-gantt{overflow:auto;border:1px solid #e0e8f0;border-radius:14px;background:#fff}
+#scheduleArea .gantt-grid{display:grid;min-width:900px}
+#scheduleArea .gantt-grid-month{min-width:1200px}
+#scheduleArea .gantt-head,#scheduleArea .gantt-row{display:grid;align-items:stretch}
+#scheduleArea .gantt-head{background:#f2f6fb;color:#52677d;font-size:12px;font-weight:750}
+#scheduleArea .gantt-label{position:sticky;left:0;z-index:2;background:#fff;padding:11px 14px;border-right:1px solid #e4ebf2;border-bottom:1px solid #edf1f5;min-width:220px;font-size:13px}
+#scheduleArea .gantt-head .gantt-label{background:#f2f6fb;z-index:3}
+#scheduleArea .gantt-row:hover .gantt-label{background:#f8fbff}
+#scheduleArea .gantt-cell{min-width:0;display:flex;align-items:center;justify-content:center;padding:7px 2px;border-right:1px solid #edf1f5;border-bottom:1px solid #edf1f5;font-size:11px;color:#64748b}
+#scheduleArea .gantt-row:last-child .gantt-cell,#scheduleArea .gantt-row:last-child .gantt-label{border-bottom:0}
+#scheduleArea .gantt-cell.current-period{background:#fff8e9}
+#scheduleArea .gantt-mark{display:inline-flex;align-items:center;justify-content:center;min-width:27px;height:25px;padding:0 6px;border:1px solid var(--mark-border);border-radius:7px;background:var(--mark-bg);color:var(--mark-fg);font-size:10px;font-weight:800;cursor:pointer}
+#scheduleArea .gantt-mark:hover{transform:translateY(-1px);box-shadow:0 2px 7px #00000018}
+#scheduleArea .gantt-dot{min-width:22px;width:22px;height:22px;padding:0;border-radius:50%}
+#scheduleArea .gantt-subline{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:5px;color:#718096;font-size:11px}
+#scheduleArea .gantt-type{display:inline-block;padding:2px 7px;border-radius:5px;font-weight:700}
+#scheduleArea .gantt-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:32px 16px;text-align:center;color:#64748b}
+#scheduleArea .gantt-empty-icon{font-size:30px}
+#scheduleArea .gantt-empty strong{font-size:15px;color:#334155}
+@media(max-width:650px){#scheduleArea .summary-stats{gap:7px}#scheduleArea .summary-stat{padding:10px;min-height:82px}#scheduleArea .summary-stat b{font-size:22px}#scheduleArea .summary-stat span{font-size:11px}#scheduleArea .summary-toolbar{align-items:flex-start}}
 </style>
 </head>
 <body>
@@ -414,6 +451,7 @@ input,select{border-color:#d4dfe5;border-radius:10px}
    <div class="summary-controls"><button type="button" id="summaryYearPrev" class="secondary">‹</button><strong id="summaryYearLabel"></strong><button type="button" id="summaryYearNext" class="secondary">›</button><button type="button" id="summaryYearMode">รายปี</button><button type="button" id="summaryMonthMode" class="secondary">รายเดือน</button></div>
   </div>
   <div id="scheduleSummaryStats" class="summary-stats"></div>
+  <div id="scheduleLegend" class="schedule-legend"></div>
   <div id="scheduleGantt" class="schedule-gantt"></div>
   <div class="muted" style="font-size:12px;margin-top:10px">หมายเหตุ: ตารางงานปัจจุบันบันทึกเป็นวันที่ทำงาน (Work Date) จึงแสดงเป็นจุด/แถบในวันที่กำหนด ยังไม่ใช่ช่วงระยะเวลาเริ่มต้น–สิ้นสุดของ Project</div>
  </section>
@@ -516,30 +554,59 @@ async function loadJobs(){
  jobs=data||[];
  renderCalendar();renderDayJobs();renderScheduleSummary();
 }
+function scheduleColor(type){
+ const t=String(type||'').toLowerCase();
+ if(t.includes('ประชุม')||t.includes('meeting'))return ['#e8e4ff','#6553b8','#c8bfff'];
+ if(t.includes('ก่อสร้าง')||t.includes('ติดตั้ง'))return ['#ffeadb','#b85b21','#ffd0ad'];
+ if(t.includes('ลูกค้า')||t.includes('สำรวจ'))return ['#dff4e8','#238451','#b6e7cb'];
+ if(t.includes('pm')||t.includes('ซ่อม'))return ['#dff0ff','#246da5','#b9dcf7'];
+ if(t.includes('ส่งมอบ'))return ['#ffe2ec','#b44270','#ffc1d6'];
+ if(t.includes('เอกสาร'))return ['#fff2c9','#94721b','#f6df91'];
+ return ['#e7edf2','#526575','#d2dce4'];
+}
 function renderScheduleSummary(){
- const year=monthCursor.getFullYear(),month=monthCursor.getMonth(),yearJobs=jobs.filter(j=>String(j.work_date||'').startsWith(String(year)));
+ const year=monthCursor.getFullYear(),month=monthCursor.getMonth();
+ const yearJobs=jobs.filter(j=>String(j.work_date||'').startsWith(String(year)));
  const monthJobs=yearJobs.filter(j=>Number(String(j.work_date).slice(5,7))===month+1);
  const daysInMonth=new Date(year,month+1,0).getDate();
  const monthNames=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
  $('summaryYearLabel').textContent=year;
  $('summaryYearMode').classList.toggle('secondary',scheduleSummaryMode!=='year');
  $('summaryMonthMode').classList.toggle('secondary',scheduleSummaryMode!=='month');
- $('scheduleSummaryStats').innerHTML='<div class="summary-stat"><span class="muted">งานทั้งปี</span><b>'+yearJobs.length+'</b></div><div class="summary-stat"><span class="muted">งานเดือนที่เลือก</span><b>'+monthJobs.length+'</b></div><div class="summary-stat"><span class="muted">สมาชิกที่ถูกจัดงาน</span><b>'+new Set(yearJobs.flatMap(j=>j.attendee_ids||[])).size+'</b></div>';
- if(!yearJobs.length){$('scheduleGantt').innerHTML='<div class="gantt-empty">ยังไม่มีงานในปี '+year+'</div>';return}
- const labelCol='minmax(190px,1.5fr)';
+ $('scheduleSummaryStats').innerHTML=
+  '<div class="summary-stat stat-blue"><span>งานทั้งหมดในปี</span><b>'+yearJobs.length+'</b><small>รายการ</small></div>'+
+  '<div class="summary-stat stat-orange"><span>งานในเดือน '+monthNames[month]+'</span><b>'+monthJobs.length+'</b><small>รายการ</small></div>'+
+  '<div class="summary-stat stat-green"><span>สมาชิกในทีมที่ถูกจัดงาน</span><b>'+new Set(yearJobs.flatMap(j=>j.attendee_ids||[])).size+'</b><small>คน</small></div>';
+ const legendTypes=[...new Set(yearJobs.map(j=>j.work_type||'งานทั่วไป'))];
+ $('scheduleLegend').innerHTML=legendTypes.map(t=>{const c=scheduleColor(t);return '<span class="schedule-legend-item"><i style="background:'+c[0]+';border-color:'+c[2]+'"></i>'+esc(t)+'</span>'}).join('')||'<span class="muted">ยังไม่มีประเภทงาน</span>';
+ if(!yearJobs.length){$('scheduleGantt').innerHTML='<div class="gantt-empty"><div class="gantt-empty-icon">🗓️</div><strong>ยังไม่มีแผนงานในปี '+year+'</strong><span>เพิ่มงานจากปฏิทินด้านล่าง แล้วรายการจะแสดงที่นี่</span></div>';return}
+ const labelCol='minmax(220px,1.6fr)';
  let out='';
  if(scheduleSummaryMode==='year'){
-  const cols='grid-template-columns:'+labelCol+' repeat(12,minmax(42px,1fr))';
-  out='<div class="gantt-grid" style="'+cols+'"><div class="gantt-head" style="'+cols+'"><div class="gantt-label">ชื่องาน / ประเภท</div>'+monthNames.map(m=>'<div class="gantt-cell">'+m+'</div>').join('')+'</div>';
-  yearJobs.forEach(j=>{const m=Number(String(j.work_date).slice(5,7))-1;out+='<div class="gantt-row" style="'+cols+'"><div class="gantt-label"><strong>'+esc(j.job_title)+'</strong><div class="muted" style="font-size:11px">'+esc(j.work_type||'งานทั่วไป')+' · '+esc(String(j.work_date).slice(8,10)+' '+monthNames[m])+'</div></div>'+monthNames.map((x,i)=>'<div class="gantt-cell">'+(i===m?'<span class="gantt-mark">'+String(j.work_date).slice(8,10)+'</span>':'')+'</div>').join('')+'</div>'});
+  const cols='grid-template-columns:'+labelCol+' repeat(12,minmax(54px,1fr))';
+  out='<div class="gantt-grid" style="'+cols+'"><div class="gantt-head" style="'+cols+'"><div class="gantt-label">รายการงาน</div>'+monthNames.map((m,i)=>'<div class="gantt-cell '+(i===month?'current-period':'')+'">'+m+'</div>').join('')+'</div>';
+  yearJobs.forEach(j=>{
+   const m=Number(String(j.work_date).slice(5,7))-1,d=String(j.work_date).slice(8,10),c=scheduleColor(j.work_type);
+   const time=j.start_time?String(j.start_time).slice(0,5):'';
+   out+='<div class="gantt-row" style="'+cols+'"><div class="gantt-label"><strong>'+esc(j.job_title)+'</strong><div class="gantt-subline"><span class="gantt-type" style="background:'+c[0]+';color:'+c[1]+'">'+esc(j.work_type||'งานทั่วไป')+'</span><span>'+d+' '+monthNames[m]+'</span>'+(time?'<span>'+time+'</span>':'')+'</div></div>'+
+    monthNames.map((x,i)=>'<div class="gantt-cell '+(i===month?'current-period':'')+'">'+(i===m?'<button type="button" class="gantt-mark" data-gantt-date="'+esc(j.work_date)+'" style="--mark-bg:'+c[0]+';--mark-fg:'+c[1]+';--mark-border:'+c[2]+'" title="'+esc(j.job_title)+' · '+esc(j.work_date)+'">'+d+'</button>':'')+'</div>').join('')+'</div>';
+  });
   out+='</div>';
  }else{
-  const cols='grid-template-columns:'+labelCol+' repeat('+daysInMonth+',minmax(28px,1fr))';
-  out='<div class="gantt-grid" style="'+cols+'"><div class="gantt-head" style="'+cols+'"><div class="gantt-label">'+monthNames[month]+' '+year+'</div>'+Array.from({length:daysInMonth},(_,i)=>'<div class="gantt-cell">'+(i+1)+'</div>').join('')+'</div>';
-  monthJobs.forEach(j=>{const d=Number(String(j.work_date).slice(8,10))-1;out+='<div class="gantt-row" style="'+cols+'"><div class="gantt-label"><strong>'+esc(j.job_title)+'</strong><div class="muted" style="font-size:11px">'+esc(j.work_type||'งานทั่วไป')+' · '+esc(j.work_date)+'</div></div>'+Array.from({length:daysInMonth},(_,i)=>'<div class="gantt-cell">'+(i===d?'<span class="gantt-mark">●</span>':'')+'</div>').join('')+'</div>'});
+  const cols='grid-template-columns:'+labelCol+' repeat('+daysInMonth+',minmax(30px,1fr))';
+  out='<div class="gantt-grid gantt-grid-month" style="'+cols+'"><div class="gantt-head" style="'+cols+'"><div class="gantt-label">'+monthNames[month]+' '+year+'</div>'+Array.from({length:daysInMonth},(_,i)=>'<div class="gantt-cell '+(i+1===new Date().getDate()&&month===new Date().getMonth()&&year===new Date().getFullYear()?'current-period':'')+'">'+(i+1)+'</div>').join('')+'</div>';
+  monthJobs.forEach(j=>{
+   const d=Number(String(j.work_date).slice(8,10))-1,c=scheduleColor(j.work_type);
+   out+='<div class="gantt-row" style="'+cols+'"><div class="gantt-label"><strong>'+esc(j.job_title)+'</strong><div class="gantt-subline"><span class="gantt-type" style="background:'+c[0]+';color:'+c[1]+'">'+esc(j.work_type||'งานทั่วไป')+'</span><span>'+esc(j.work_date)+'</span></div></div>'+
+    Array.from({length:daysInMonth},(_,i)=>'<div class="gantt-cell">'+(i===d?'<button type="button" class="gantt-mark gantt-dot" data-gantt-date="'+esc(j.work_date)+'" style="--mark-bg:'+c[0]+';--mark-fg:'+c[1]+';--mark-border:'+c[2]+'" title="'+esc(j.job_title)+'">●</button>':'')+'</div>').join('')+'</div>';
+  });
   out+='</div>';
  }
  $('scheduleGantt').innerHTML=out;
+ $('scheduleGantt').querySelectorAll('[data-gantt-date]').forEach(b=>b.onclick=()=>{
+  const d=b.dataset.ganttDate;selectedDate=d;const parsed=parseDate(d);monthCursor=new Date(parsed.getFullYear(),parsed.getMonth(),1);renderCalendar();renderDayJobs();renderScheduleSummary();
+  $('calendar').scrollIntoView({behavior:'smooth',block:'center'});
+ });
 }
 function renderCalendar(){
  $('monthTitle').textContent=monthCursor.toLocaleDateString('th-TH',{month:'long',year:'numeric'});
